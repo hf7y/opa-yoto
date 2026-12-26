@@ -172,12 +172,22 @@ def chapter(n, title, **track):
             "tracks": [{"key": key, "title": title, "overlayLabel": label, "display": ICON, **track}]}
 
 
-def face(path, name, seen={}):
+def plain_face():
+    """Opa as himself, or in a Santa hat on December 25."""
+    santa = sorted((HERE / "faces").glob("christmas*.png"))
+    return santa[0] if santa and time.strftime("%m-%d") == "12-25" else HERE / "opa.png"
+
+
+def face(path, name):
     """The picture for a story: its own .png if there is one, else a face whose file name shares a word."""
     words = set(re.findall(r"[a-z]+", name.lower()))
-    own = path.with_suffix(".png")
+    own = path.with_suffix(".png") if path.parent != HERE else HERE / "none"
     match = [f for f in sorted((HERE / "faces").glob("*.png")) if words & set(f.stem.split("-"))]
-    pick = own if own.exists() else match[0] if match else HERE / "opa.png"
+    pick = own if own.exists() else match[0] if match else plain_face()
+    return picture(pick), pick == plain_face() and not own.exists() and not match
+
+
+def picture(pick, seen={}):
     if not pick.exists():
         return ICON
     if pick not in seen:
@@ -200,8 +210,8 @@ def add(what=None):
     chapters, infos = send(tracks, fresh=True)
     new = []
     for (file, name), c, info in zip(tracks, chapters, infos):
-        c["display"] = c["tracks"][0]["display"] = face(file, name)
-        new.append({"chapter": c, "info": info, "tune": not what})
+        c["display"], plain = face(file, name)
+        new.append({"chapter": c, "info": info, "tune": not what, "plain": plain})
     names = {name.lower() for _, name in tracks}
     save_shelf(new + [s for s in load("shelf.json").get("stories", [])
                       if not s["tune"] and s["chapter"]["title"].lower() not in names])
@@ -215,10 +225,13 @@ def save_shelf(stories):
         sys.exit("The shelf is full, so I changed nothing:\n  " + "\n  ".join(problems)
                  + "\nTake something off with: sh opa.sh remove NUMBER")
     for n, s in enumerate(stories, 1):           # only the numbers move; each story keeps its key
+        if s["plain"]:                           # so the Santa hat comes and goes
+            s["chapter"]["display"] = picture(plain_face())
+        s["chapter"]["tracks"][0]["display"] = s["chapter"]["display"]
         s["chapter"]["overlayLabel"] = s["chapter"]["tracks"][0]["overlayLabel"] = str(n)
     save_card("opa", {"title": "Opa", "metadata": about(infos), "content": {
         "playbackType": "linear", "config": {"resumeTimeout": 1}, "chapters": [s["chapter"] for s in stories]}})
-    keep("shelf.json", {"stories": stories})
+    keep("shelf.json", {"stories": stories, "face": plain_face().name})
     show()
 
 
@@ -251,6 +264,8 @@ def opa(client, *a):
         sys.exit(__doc__)
     elif not stories:
         add()
+    elif load("shelf.json").get("face") != plain_face().name:
+        save_shelf(stories)
     if load("linked.json").get("card") != load("cards.json")["opa"]:
         link()
     else:
