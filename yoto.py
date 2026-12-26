@@ -225,7 +225,7 @@ def save_shelf(stories):
         sys.exit("The shelf is full, so I changed nothing:\n  " + "\n  ".join(problems)
                  + "\nTake something off with: sh opa.sh remove NUMBER")
     for n, s in enumerate(stories, 1):           # only the numbers move; each story keeps its key
-        if s["plain"]:                           # so the Santa hat comes and goes
+        if s.get("plain", s["tune"]):             # so the Santa hat comes and goes
             s["chapter"]["display"] = picture(plain_face())
         s["chapter"]["tracks"][0]["display"] = s["chapter"]["display"]
         s["chapter"]["overlayLabel"] = s["chapter"]["tracks"][0]["overlayLabel"] = str(n)
